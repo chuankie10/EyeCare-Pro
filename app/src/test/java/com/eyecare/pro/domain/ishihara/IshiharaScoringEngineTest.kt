@@ -7,9 +7,9 @@ import org.junit.Test
 
 class IshiharaScoringEngineTest {
     private val plates = listOf(
-        IshiharaPlate("p1", "fixture/p1.png", listOf("12", "21"), setOf("12")),
-        IshiharaPlate("p2", "fixture/p2.png", listOf("3", "8"), setOf("8")),
-        IshiharaPlate("p3", "fixture/p3.png", listOf("5", "6"), setOf("6"))
+        IshiharaPlate("p1", "ishihara/fixture/p1.png", "a".repeat(64), listOf("12", "21"), setOf("12")),
+        IshiharaPlate("p2", "ishihara/fixture/p2.png", "b".repeat(64), listOf("3", "8"), setOf("8")),
+        IshiharaPlate("p3", "ishihara/fixture/p3.png", "c".repeat(64), listOf("5", "6"), setOf("6"))
     )
 
     @Test fun countsCorrectIncorrectUnsureAndUnansweredSeparately() {
@@ -33,14 +33,17 @@ class IshiharaScoringEngineTest {
         assertEquals(2, score.unansweredQuestions)
     }
 
-    @Test fun datasetRequiresRightsAndValidationReviewFlags() {
+    @Test fun datasetRequiresRightsEditionAnswerKeyAndValidationReview() {
         val dataset = IshiharaDataset(
-            "fixture", "Unit-test fixture only", "fixture-license", "fixture-validation",
+            "fixture", "Unit-test fixture only", "fixture-edition",
+            "fixture-license", "fixture-answer-key", "fixture-validation",
             true, true, plates
         )
         assertTrue(dataset.isEligibleForUse())
         assertFalse(dataset.copy(rightsConfirmedByMaintainer = false).isEligibleForUse())
         assertFalse(dataset.copy(validationConfirmedByMaintainer = false).isEligibleForUse())
+        assertFalse(dataset.copy(edition = "").isEligibleForUse())
+        assertFalse(dataset.copy(answerKeyReference = "").isEligibleForUse())
     }
 
     @Test(expected = IllegalArgumentException::class) fun rejectsDuplicatePlateIds() {
@@ -58,12 +61,14 @@ class IshiharaScoringEngineTest {
     @Test fun datasetRejectsCaseInsensitiveDuplicateAcceptedAnswers() {
         val malformedPlate = IshiharaPlate(
             "case-duplicate",
-            "fixture/case-duplicate.png",
+            "ishihara/fixture/case-duplicate.png",
+            "d".repeat(64),
             listOf("A", "B"),
             setOf("A", "a")
         )
         val dataset = IshiharaDataset(
-            "fixture", "Unit-test fixture only", "fixture-license", "fixture-validation",
+            "fixture", "Unit-test fixture only", "fixture-edition",
+            "fixture-license", "fixture-answer-key", "fixture-validation",
             true, true, listOf(malformedPlate)
         )
         assertFalse(dataset.isEligibleForUse())

@@ -8,7 +8,10 @@ import java.util.Locale
  */
 data class IshiharaPlate(
     val id: String,
+    /** Relative, bundled asset path rooted at ishihara/. */
     val imageAssetPath: String,
+    /** SHA-256 of the exact image bytes reviewed for this dataset manifest. */
+    val assetSha256: String,
     val answerOptions: List<String>,
     val acceptedAnswers: Set<String>
 )
@@ -16,11 +19,15 @@ data class IshiharaPlate(
 data class IshiharaDataset(
     val id: String,
     val sourceTitle: String,
+    /** Exact printed/digital edition identifier; a title alone is insufficient provenance. */
+    val edition: String,
     val licenseReference: String,
+    val answerKeyReference: String,
     val validationReference: String,
     /**
      * Maintainer review gates only. These flags are not proof by themselves:
-     * the referenced license and edition-specific validation documents must be retained.
+     * the referenced license, answer key, and edition-specific validation documents
+     * must be retained and independently reviewed before a production repository returns data.
      */
     val rightsConfirmedByMaintainer: Boolean,
     val validationConfirmedByMaintainer: Boolean,
@@ -28,8 +35,10 @@ data class IshiharaDataset(
 ) {
     fun isEligibleForUse(): Boolean {
         if (!rightsConfirmedByMaintainer || !validationConfirmedByMaintainer) return false
-        if (id.isBlank() || sourceTitle.isBlank()) return false
-        if (licenseReference.isBlank() || validationReference.isBlank()) return false
+        if (id.isBlank() || sourceTitle.isBlank() || edition.isBlank()) return false
+        if (licenseReference.isBlank() || answerKeyReference.isBlank() || validationReference.isBlank()) {
+            return false
+        }
         if (plates.isEmpty() || plates.map { it.id }.distinct().size != plates.size) return false
 
         return plates.all { plate ->
@@ -37,14 +46,28 @@ data class IshiharaDataset(
             val normalizedAcceptedAnswers =
                 plate.acceptedAnswers.map { it.trim().lowercase(Locale.ROOT) }
             plate.id.isNotBlank() &&
-                plate.imageAssetPath.isNotBlank() &&
+                isSafeBundledAssetPath(plate.imageAssetPath) &&
+                SHA256_PATTERN.matches(plate.assetSha256) &&
                 normalizedOptions.isNotEmpty() &&
-                normalizedOptions.all { it.isNotBlank() && it != IshiharaScoringEngine.UNSURE_ANSWER.lowercase(Locale.ROOT) } &&
+                normalizedOptions.all {
+                    it.isNotBlank() && it != IshiharaScoringEngine.UNSURE_ANSWER.lowercase(Locale.ROOT)
+                } &&
                 normalizedOptions.distinct().size == normalizedOptions.size &&
                 normalizedAcceptedAnswers.isNotEmpty() &&
                 normalizedAcceptedAnswers.distinct().size == normalizedAcceptedAnswers.size &&
                 normalizedAcceptedAnswers.all { it.isNotBlank() && it in normalizedOptions }
         }
+    }
+
+    private fun isSafeBundledAssetPath(path: String): Boolean {
+        val normalized = path.trim()
+        if (!normalized.startsWith("ishihara/") || normalized.contains('\\')) return false
+        val segments = normalized.split('/')
+        return segments.size >= 3 && segments.all { it.isNotBlank() && it != "." && it != ".." }
+    }
+
+    private companion object {
+        val SHA256_PATTERN = Regex("[0-9a-fA-F]{64}")
     }
 }
 
@@ -154,6 +177,6 @@ object IshiharaScoringEngine {
 }
 
 interface IshiharaDatasetRepository {
-    /** Returns content only after licensing and edition-specific validation have been reviewed. */
+    /** Returns content only after licensing, exact-edition, answer-key, asset-integrity, and validation reviews. */
     fun loadVerifiedDataset(): IshiharaDataset?
 }

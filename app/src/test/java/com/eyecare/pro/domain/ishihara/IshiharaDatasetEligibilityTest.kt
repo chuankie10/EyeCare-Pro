@@ -13,11 +13,14 @@ class IshiharaDatasetEligibilityTest {
 
     private fun plate(
         id: String = "plate-1",
+        path: String = "ishihara/test-fixtures/$id.png",
+        digest: String = "a".repeat(64),
         options: List<String> = listOf("12", "21"),
         accepted: Set<String> = setOf("12")
     ) = IshiharaPlate(
         id = id,
-        imageAssetPath = "test-fixtures/$id.png",
+        imageAssetPath = path,
+        assetSha256 = digest,
         answerOptions = options,
         acceptedAnswers = accepted
     )
@@ -25,13 +28,17 @@ class IshiharaDatasetEligibilityTest {
     private fun dataset(
         rights: Boolean = true,
         validation: Boolean = true,
+        edition: String = "Synthetic fixture edition 0.0",
         licenseReference: String = "fixture-license-reference",
+        answerKeyReference: String = "fixture-answer-key-reference",
         validationReference: String = "fixture-validation-reference",
         plates: List<IshiharaPlate> = listOf(plate())
     ) = IshiharaDataset(
         id = "unit-test-only",
         sourceTitle = "Synthetic metadata fixture; not a clinical edition",
+        edition = edition,
         licenseReference = licenseReference,
+        answerKeyReference = answerKeyReference,
         validationReference = validationReference,
         rightsConfirmedByMaintainer = rights,
         validationConfirmedByMaintainer = validation,
@@ -54,8 +61,18 @@ class IshiharaDatasetEligibilityTest {
     }
 
     @Test
+    fun blankEditionFailsClosed() {
+        assertFalse(dataset(edition = " ").isEligibleForUse())
+    }
+
+    @Test
     fun blankLicenseReferenceFailsClosed() {
         assertFalse(dataset(licenseReference = "  ").isEligibleForUse())
+    }
+
+    @Test
+    fun blankAnswerKeyReferenceFailsClosed() {
+        assertFalse(dataset(answerKeyReference = "").isEligibleForUse())
     }
 
     @Test
@@ -66,6 +83,19 @@ class IshiharaDatasetEligibilityTest {
     @Test
     fun duplicatePlateIdsAreRejected() {
         assertFalse(dataset(plates = listOf(plate("same"), plate("same"))).isEligibleForUse())
+    }
+
+    @Test
+    fun unsafeOrExternalAssetPathsAreRejected() {
+        assertFalse(dataset(plates = listOf(plate(path = "https://example.test/plate.png"))).isEligibleForUse())
+        assertFalse(dataset(plates = listOf(plate(path = "ishihara/edition/../plate.png"))).isEligibleForUse())
+        assertFalse(dataset(plates = listOf(plate(path = "ishihara\\edition\\plate.png"))).isEligibleForUse())
+    }
+
+    @Test
+    fun missingOrMalformedAssetDigestFailsClosed() {
+        assertFalse(dataset(plates = listOf(plate(digest = ""))).isEligibleForUse())
+        assertFalse(dataset(plates = listOf(plate(digest = "not-a-sha256"))).isEligibleForUse())
     }
 
     @Test

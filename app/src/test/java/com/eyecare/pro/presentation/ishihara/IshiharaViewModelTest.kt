@@ -13,13 +13,15 @@ class IshiharaViewModelTest {
     private val fixture = IshiharaDataset(
         id = "unit-test-fixture",
         sourceTitle = "Unit-test fixture only — not a real test edition",
+        edition = "Synthetic fixture edition 0.0",
         licenseReference = "fixture-license",
+        answerKeyReference = "fixture-answer-key",
         validationReference = "fixture-validation",
         rightsConfirmedByMaintainer = true,
         validationConfirmedByMaintainer = true,
         plates = listOf(
-            IshiharaPlate("p1", "fixture/p1.png", listOf("12", "21"), setOf("12")),
-            IshiharaPlate("p2", "fixture/p2.png", listOf("3", "8"), setOf("8"))
+            IshiharaPlate("p1", "ishihara/fixture/p1.png", "a".repeat(64), listOf("12", "21"), setOf("12")),
+            IshiharaPlate("p2", "ishihara/fixture/p2.png", "b".repeat(64), listOf("3", "8"), setOf("8"))
         )
     )
 
