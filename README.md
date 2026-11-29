@@ -251,3 +251,16 @@ Run [#235](https://github.com/chuankie10/EyeCare-Pro/actions/runs/46233702684) p
 - Pemeriksaan awal alignment 16 KB mencakup 8 pustaka native 64-bit dan lulus.
 
 Hasil ini adalah validasi CI emulator dan pemeriksaan paket, bukan pengujian perangkat fisik. Target SDK aplikasi tetap 36; perilaku target 37, panel 60/90/120 Hz, serta uji fisik tetap harus dilakukan sebelum rilis.
+
+
+## Validasi CI untuk SHA-256 gate — 29 November 2026
+
+Run [#236](https://github.com/chuankie10/EyeCare-Pro/actions/runs/46234938127), commit `83993098`, selesai **success** setelah penambahan repository verifikasi aset:
+- `testDebugUnitTest`: **lulus**, termasuk delapan skenario `VerifiedIshiharaDatasetRepositoryTest`.
+- `assembleDebug` dan `assembleDebugAndroidTest`: **lulus**.
+- Pemeriksaan awal 16 KB: **lulus** untuk 8 pustaka native 64-bit.
+- API 24, API 35, dan API 37: masing-masing **3/3 Compose UI tests lulus** dengan `INSTRUMENTATION_CODE: -1`.
+- API 37 / `google_apis_ps16k`: guest page size terverifikasi **16384 byte**.
+- Artifact debug APK dan test bundle berhasil diunggah.
+
+APK run #236 dibangun dari commit yang memuat repository verifikasi SHA-256. Ini tetap build debug untuk pengujian. Tidak ada pelat Ishihara yang disertakan; komposisi aplikasi tetap memakai repository aman yang mengembalikan `null` sampai materi berlisensi dan bukti validasi tersedia.
