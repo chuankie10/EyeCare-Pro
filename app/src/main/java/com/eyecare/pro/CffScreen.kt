@@ -92,28 +92,46 @@ fun CffScreen(
     val halfCycleNanos = remember(stimulusFrequencyHz) {
         CffStimulusTiming.halfCycleNanos(stimulusFrequencyHz)
     }
-    LaunchedEffect(state.isRunning, halfCycleNanos) {
+    LaunchedEffect(state.isRunning, halfCycleNanos, reportedRefreshRate) {
         if (!state.isRunning) {
             flashOn = false
             return@LaunchedEffect
         }
-        var lastFrameNanos = 0L
+        if (reportedRefreshRate == null) {
+            flashOn = false
+            viewModel.cancelSession()
+            return@LaunchedEffect
+        }
+
+        var lastFrameNanos: Long? = null
         var accumulatedNanos = 0L
         while (true) {
             val frameTimeNanos = withFrameNanos { it }
-            if (lastFrameNanos == 0L) {
+            val previousFrameNanos = lastFrameNanos
+            if (previousFrameNanos == null) {
                 lastFrameNanos = frameTimeNanos
-            } else {
-                val frameDeltaNanos = (frameTimeNanos - lastFrameNanos).coerceAtLeast(0L)
-                lastFrameNanos = frameTimeNanos
-                val phase = CffStimulusTiming.advanceFramePhase(
-                    accumulatedNanos = accumulatedNanos,
+                continue
+            }
+
+            val frameDeltaNanos = frameTimeNanos - previousFrameNanos
+            lastFrameNanos = frameTimeNanos
+            if (!CffStimulusTiming.isFrameIntervalWithinTolerance(
                     frameDeltaNanos = frameDeltaNanos,
                     halfCycleNanos = halfCycleNanos
                 )
-                accumulatedNanos = phase.remainderNanos
-                if (phase.shouldToggle) flashOn = !flashOn
+            ) {
+                flashOn = false
+                viewModel.stopForUnreliableFrameTiming()
+                break
             }
+
+            val phase = CffStimulusTiming.advanceFramePhase(
+                accumulatedNanos = accumulatedNanos,
+                frameDeltaNanos = frameDeltaNanos,
+                halfCycleNanos = halfCycleNanos
+            )
+            accumulatedNanos = phase.remainderNanos
+            if (phase.shouldToggle) flashOn = !flashOn
         }
     }
 
@@ -228,16 +246,18 @@ fun CffScreen(
             Text(
                 "Catatan lokal: target " +
                     String.format(Locale.ROOT, "%.1f", observation.requestedFrequencyHz) +
-                    " Hz; ${observation.perception.displayLabel.lowercase(Locale.ROOT)}."
+                    " Hz; " + observation.perception.displayLabel.lowercase(Locale.ROOT) + "."
             )
         }
         Text(
             "Batas penting: pergantian hanya dijadwalkan pada frame Compose. Pada layar 60 Hz, " +
                 "batas teoritis pola hitam-putih adalah sekitar 30 Hz; layar 90/120 Hz memiliki " +
-                "batas teoritis berbeda. Frame yang terlewat, refresh rate adaptif, PWM, " +
-                "kecerahan, panel, mode hemat daya, dan beban sistem dapat mengubah stimulus " +
-                "sebenarnya. Nilai target bukan frekuensi fisik yang terukur, bukan ambang klinis, " +
-                "dan tidak boleh digunakan sendirian untuk menyimpulkan kelelahan mata.",
+                "batas teoritis berbeda. Jika jeda antar-frame melebihi toleransi setengah-siklus " +
+                "target, percobaan dibatalkan dan tidak dicatat. Frame yang terlewat, refresh rate " +
+                "adaptif, PWM, kecerahan, panel, mode hemat daya, dan beban sistem tetap dapat " +
+                "mengubah stimulus sebenarnya. Nilai target bukan frekuensi fisik yang terukur, " +
+                "bukan ambang klinis, dan tidak boleh digunakan sendirian untuk menyimpulkan " +
+                "kelelahan mata.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error
         )

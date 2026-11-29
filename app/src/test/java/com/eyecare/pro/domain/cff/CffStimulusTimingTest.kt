@@ -26,6 +26,23 @@ class CffStimulusTimingTest {
         assertEquals(60f, CffStimulusTiming.maxAlternatingFrequencyHz(144f), 0.001f)
     }
 
+    @Test fun acceptsFrameIntervalAtRequestedHalfCycle() {
+        assertTrue(CffStimulusTiming.isFrameIntervalWithinTolerance(16_666_667L, 16_666_667L))
+    }
+
+    @Test fun allowsModestFrameSchedulingJitter() {
+        assertTrue(CffStimulusTiming.isFrameIntervalWithinTolerance(20_000_000L, 16_666_667L))
+    }
+
+    @Test fun rejectsFrameGapThatCouldMissARequestedTransition() {
+        assertFalse(CffStimulusTiming.isFrameIntervalWithinTolerance(33_333_334L, 16_666_667L))
+    }
+
+    @Test fun rejectsNonPositiveFrameIntervals() {
+        assertFalse(CffStimulusTiming.isFrameIntervalWithinTolerance(0L, 16_000_000L))
+        assertFalse(CffStimulusTiming.isFrameIntervalWithinTolerance(-1L, 16_000_000L))
+    }
+
     @Test fun carriesFractionalFrameIntervalsForward() {
         val first = CffStimulusTiming.advanceFramePhase(0L, 16_666_667L, 25_000_000L)
         assertFalse(first.shouldToggle)

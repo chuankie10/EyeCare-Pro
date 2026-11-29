@@ -10,6 +10,7 @@ data class FramePhaseStep(
 
 object CffStimulusTiming {
     const val APP_MAX_FREQUENCY_HZ = 60f
+    private const val MAX_FRAME_GAP_MULTIPLIER = 1.25
 
     fun halfCycleNanos(frequencyHz: Float): Long {
         require(frequencyHz.isFinite() && frequencyHz > 0f) {
@@ -24,6 +25,20 @@ object CffStimulusTiming {
             "Refresh rate harus positif dan finite."
         }
         return minOf(displayRefreshRateHz / 2f, APP_MAX_FREQUENCY_HZ)
+    }
+
+    /**
+     * A frame gap longer than 1.25 half-cycles means the requested transition
+     * cadence was not reliably presented. This is a software guard, not a
+     * measurement of emitted display light.
+     */
+    fun isFrameIntervalWithinTolerance(
+        frameDeltaNanos: Long,
+        halfCycleNanos: Long
+    ): Boolean {
+        if (frameDeltaNanos <= 0L || halfCycleNanos <= 0L) return false
+        return frameDeltaNanos.toDouble() <=
+            halfCycleNanos.toDouble() * MAX_FRAME_GAP_MULTIPLIER
     }
 
     /** Carries fractional frame time forward instead of rounding every half-cycle the same way. */

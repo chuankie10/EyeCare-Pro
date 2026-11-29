@@ -121,6 +121,23 @@ class CffViewModel : ViewModel() {
         )
     }
 
+    /**
+     * A late frame means the requested software cadence was not reliably presented.
+     * Discard the trial so the user cannot save a subjective response to an invalid stimulus.
+     */
+    fun stopForUnreliableFrameTiming() {
+        val current = _uiState.value
+        if (!current.isRunning) return
+        _uiState.value = current.copy(
+            isRunning = false,
+            awaitingObservation = false,
+            lastStimulusFrequencyHz = null,
+            lastStimulusRefreshRateHz = null,
+            automaticallyStopped = false,
+            statusMessage = "Stimulasi dibatalkan karena frame terlambat atau terlewat. Percobaan ini tidak dicatat."
+        )
+    }
+
     fun recordObservation(perception: FlickerPerception): CffObservation? {
         val current = _uiState.value
         if (current.isRunning || !current.awaitingObservation) return null

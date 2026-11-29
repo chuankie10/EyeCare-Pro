@@ -100,6 +100,24 @@ class CffViewModelTest {
     }
 
     @Test
+    fun unstableFrameTimingCancelsTrialAndDiscardsObservation() {
+        val viewModel = acknowledgedViewModel()
+        viewModel.start(reportedDisplayRefreshRateHz = 60f)
+        assertTrue(viewModel.uiState.value.isRunning)
+
+        viewModel.stopForUnreliableFrameTiming()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isRunning)
+        assertFalse(state.awaitingObservation)
+        assertNull(state.lastStimulusFrequencyHz)
+        assertNull(state.lastStimulusRefreshRateHz)
+        assertNull(viewModel.recordObservation(FlickerPerception.APPEARS_FUSED))
+        assertTrue(state.statusMessage.orEmpty().contains("frame"))
+        assertTrue(state.statusMessage.orEmpty().contains("tidak dicatat"))
+    }
+
+    @Test
     fun lifecycleCancellationClearsStimulusAndDoesNotResumeIt() {
         val viewModel = acknowledgedViewModel()
         viewModel.start(reportedDisplayRefreshRateHz = 60f)
