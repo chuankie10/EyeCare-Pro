@@ -228,3 +228,26 @@ Perbaikan yang diuji adalah memisahkan host UI test: navigasi aplikasi tetap mem
 - Lisensi PWA Fonlow memberi izin atas software, tetapi secara eksplisit mengecualikan materi pihak ketiga dari pemberian lisensinya; karena itu lisensi PWA saja tidak membuktikan semua gambar pelat dapat didistribusikan ulang.
 
 Keputusan: tidak ada gambar arsip atau PWA pihak ketiga yang disalin ke APK. Dataset produksi Ishihara tetap terkunci sampai hak distribusi untuk setiap aset, edisi dan kunci jawaban yang cocok, serta validasi penyajian layar yang relevan ditinjau. Tidak ada pola sintetis yang dipakai sebagai pengganti.
+
+
+## Validasi byte aset Ishihara — 29 November 2026
+
+- Ditambahkan `IshiharaAssetReader` dan `AndroidBundledIshiharaAssetReader` untuk membaca aset hanya dari APK lokal, dengan path yang harus berada di bawah `assets/ishihara/`. Pembacaan URL/jaringan tidak disediakan; path traversal dan path yang tidak aman ditolak.
+- `VerifiedIshiharaDatasetRepository` kini menjadi implementasi siap pakai untuk manifest yang kelak disetujui. Repository mengembalikan dataset hanya jika metadata lolos gate, setiap file tersedia dan tidak kosong, serta SHA-256 byte aktual cocok dengan digest pada manifest.
+- Pengujian memakai byte teks buram sebagai fixture hash saja. Fixture bukan gambar, bukan pelat Ishihara, tidak dikemas ke APK, dan tidak dapat dipakai untuk tes pengguna.
+- Composition root aplikasi tetap menggunakan `NoLicensedIshiharaDatasetRepository`; tidak ada dataset atau gambar Ishihara yang ditambahkan. Verifikasi SHA-256 membuktikan integritas byte, bukan hak distribusi, kebenaran kunci jawaban, validitas klinis, atau kesetiaan warna pada layar ponsel.
+
+## Pengamanan cadence CFF/FFF — 29 November 2026
+
+Commit `8adc0422c60baac2ec04ff9a42ac23b5b86812a3` menambahkan pemeriksaan interval frame. Interval non-positif atau gap lebih dari 1,25 kali durasi setengah siklus membatalkan sesi; percobaan yang dibatalkan tidak boleh menyimpan respons subjektif. Ini hanya pemeriksaan cadence perangkat lunak, bukan pengukuran cahaya fisik atau validasi ambang klinis.
+
+## Validasi CI — 29 November 2026
+
+Run [#235](https://github.com/chuankie10/EyeCare-Pro/actions/runs/46233702684) pada commit `55390250eb6ba8f7c51e1ee409f745c47c2ce119` selesai **success**:
+- Unit test Kotlin, build APK debug dan instrumentation, serta pre-check alignment native 16 KB: **lulus**.
+- Android API 24: **3/3 Compose UI tests lulus** (`OK (3 tests)`, `INSTRUMENTATION_CODE: -1`).
+- Android API 35: **3/3 Compose UI tests lulus**.
+- Android API 37 dengan image `google_apis_ps16k`: guest page size terverifikasi **16384 byte** dan **3/3 Compose UI tests lulus**.
+- Pemeriksaan awal alignment 16 KB mencakup 8 pustaka native 64-bit dan lulus.
+
+Hasil ini adalah validasi CI emulator dan pemeriksaan paket, bukan pengujian perangkat fisik. Target SDK aplikasi tetap 36; perilaku target 37, panel 60/90/120 Hz, serta uji fisik tetap harus dilakukan sebelum rilis.
