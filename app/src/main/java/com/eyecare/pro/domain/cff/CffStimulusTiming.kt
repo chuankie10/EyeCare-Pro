@@ -10,7 +10,8 @@ data class FramePhaseStep(
 
 object CffStimulusTiming {
     const val APP_MAX_FREQUENCY_HZ = 60f
-    private const val MAX_FRAME_GAP_MULTIPLIER = 1.25
+    private const val MAX_HALF_CYCLE_GAP_MULTIPLIER = 1.25
+    private const val MAX_REFRESH_GAP_MULTIPLIER = 1.5
 
     fun halfCycleNanos(frequencyHz: Float): Long {
         require(frequencyHz.isFinite() && frequencyHz > 0f) {
@@ -28,17 +29,38 @@ object CffStimulusTiming {
     }
 
     /**
-     * A frame gap longer than 1.25 half-cycles means the requested transition
-     * cadence was not reliably presented. This is a software guard, not a
-     * measurement of emitted display light.
+     * Estimates one display-frame interval from Android's reported refresh rate.
+     * This is a scheduling estimate, not a measurement of emitted light or panel timing.
+     */
+    fun expectedDisplayFrameIntervalNanos(displayRefreshRateHz: Float): Long {
+        require(displayRefreshRateHz.isFinite() && displayRefreshRateHz > 0f) {
+            "Refresh rate harus positif dan finite."
+        }
+        return (1_000_000_000.0 / displayRefreshRateHz.toDouble())
+            .roundToLong()
+            .coerceAtLeast(1L)
+    }
+
+    /**
+     * A trial is discarded when a frame gap exceeds either the requested half-cycle
+     * tolerance or 1.5 times the nominal display-frame interval, whichever is stricter.
+     * The refresh-based bound catches missed vsyncs even when a low target frequency
+     * would otherwise make a long gap appear acceptable. This is a software guard only.
      */
     fun isFrameIntervalWithinTolerance(
         frameDeltaNanos: Long,
-        halfCycleNanos: Long
+        halfCycleNanos: Long,
+        expectedDisplayFrameIntervalNanos: Long
     ): Boolean {
-        if (frameDeltaNanos <= 0L || halfCycleNanos <= 0L) return false
-        return frameDeltaNanos.toDouble() <=
-            halfCycleNanos.toDouble() * MAX_FRAME_GAP_MULTIPLIER
+        if (frameDeltaNanos <= 0L || halfCycleNanos <= 0L ||
+            expectedDisplayFrameIntervalNanos <= 0L
+        ) return false
+
+        val maxGapNanos = minOf(
+            halfCycleNanos.toDouble() * MAX_HALF_CYCLE_GAP_MULTIPLIER,
+            expectedDisplayFrameIntervalNanos.toDouble() * MAX_REFRESH_GAP_MULTIPLIER
+        )
+        return frameDeltaNanos.toDouble() <= maxGapNanos
     }
 
     /** Carries fractional frame time forward instead of rounding every half-cycle the same way. */
