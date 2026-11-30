@@ -7,6 +7,7 @@ Aplikasi Android untuk edukasi dan pengamatan awal terkait kenyamanan penglihata
 - Pemeriksaan pencahayaan sekitar melalui `Sensor.TYPE_LIGHT`; sensor hanya menampilkan pembacaan dan tidak mengubah kecerahan layar atau pengaturan perangkat.
 - Eksperimen CFF/FFF berbasis frame Compose. Target frekuensi dibatasi secara teoritis oleh refresh rate yang dilaporkan perangkat; pengguna mencatat persepsi subjektif.
 - CFF/FFF mewajibkan pengguna membaca peringatan dan mengonfirmasi tidak memiliki epilepsi/riwayat kejang akibat cahaya sebelum tombol mulai aktif. Jika memiliki riwayat atau ragu, jangan jalankan stimulasi.
+- Percobaan CFF dibatalkan jika jeda frame melebihi batas yang lebih ketat antara 1,25 kali setengah-siklus target dan 1,5 kali interval frame nominal yang dihitung dari refresh rate yang dilaporkan. Ini mendeteksi kemungkinan missed-vsync secara konservatif, bukan mengukur keluaran cahaya panel.
 - Satu percobaan CFF/FFF berhenti otomatis setelah maksimal 10 detik. Sesi dibatalkan pada `ON_PAUSE`/background dan tidak dilanjutkan otomatis.
 - Model observasi CFF menolak frekuensi tidak valid atau target di atas batas teoritis berdasarkan refresh rate yang dilaporkan.
 - Estimasi jarak wajah melalui kamera depan dan ML Kit Face Detection. Hasil merupakan perkiraan relatif yang memerlukan kalibrasi manual.
@@ -30,6 +31,7 @@ Aplikasi hanya menghitung respons mentah. Skor tidak diubah menjadi kategori nor
 - Target frekuensi adalah jadwal perangkat lunak, bukan pengukuran frekuensi cahaya fisik.
 - Jika perangkat tidak melaporkan refresh rate yang valid, stimulasi dinonaktifkan; aplikasi tidak mengasumsikan 60 Hz.
 - Satu siklus hitam-putih memerlukan setidaknya dua refresh; batas teoritis alternasi sekitar setengah refresh rate: 60 Hz → 30 Hz, 90 Hz → 45 Hz, 120 Hz → 60 Hz.
+- Jeda antar-frame yang melebihi batas cadence perangkat lunak (maksimum 1,5 kali interval frame nominal, juga dibatasi 1,25 kali setengah-siklus target) membatalkan percobaan agar respons tidak disimpan dari stimulus yang tidak stabil.
 - Frame terlewat, refresh rate adaptif, frame pacing Android, PWM, kecerahan, panel, mode hemat daya, dan beban sistem dapat mengubah stimulus aktual.
 - Sesi dibatasi maksimal 10 detik dan dibatalkan pada `ON_PAUSE` atau saat composable dilepas. Batas ini adalah pengamanan aplikasi, bukan protokol klinis tervalidasi.
 - Respons bersifat subjektif dan tidak boleh digunakan sendirian untuk menyimpulkan kelelahan mata atau kondisi medis.
@@ -117,7 +119,7 @@ Gradle Wrapper mengunduh distribusi Gradle 9.5.0 resmi pada penggunaan pertama d
 1. Android 7.0/API 24: instalasi, pembukaan aplikasi, navigasi, dan sensor yang tersedia.
 2. Android 12/API 31 atau lebih baru: notifikasi, izin kamera, dan perilaku foreground/background.
 3. Android 17/API 37: instalasi, navigasi, rotasi, lifecycle, dan kompatibilitas runtime; target SDK tetap 36 pada build ini.
-4. Layar 60/90/120 Hz: refresh rate yang dilaporkan, batas teoritis CFF, mulai/henti, timeout 10 detik, dan pencatatan respons.
+4. Layar 60/90/120 Hz: refresh rate yang dilaporkan, batas teoritis CFF, mulai/henti, timeout 10 detik, pencatatan respons, dan pembatalan ketika satu atau lebih interval vsync terlewat.
 5. Refresh rate tidak tersedia/invalid: tombol mulai CFF harus tetap nonaktif.
 6. Refresh rate adaptif dan mode hemat daya: pastikan sesi dihentikan bila batas baru tidak mendukung frekuensi yang sedang berjalan.
 7. Tekan Home, buka aplikasi lain, atau kunci layar saat CFF berjalan: pastikan stimulasi berhenti pada `ON_PAUSE` dan tidak berjalan kembali setelah resume.
@@ -127,6 +129,14 @@ Gradle Wrapper mengunduh distribusi Gradle 9.5.0 resmi pada penggunaan pertama d
 11. Aksesibilitas: ukuran teks besar, kontras, TalkBack, dan orientasi layar.
 
 Pengujian pada perangkat fisik tetap wajib sebelum rilis.
+
+
+## CFF missed-vsync guard — 30 November 2026
+
+- Interval frame kini dibandingkan dengan dua batas: 1,25 × durasi setengah-siklus target dan 1,5 × interval frame nominal dari refresh rate yang dilaporkan. Batas yang lebih ketat dipakai.
+- Ini menolak jeda sekitar 33,3 ms pada layar 60 Hz walaupun target 12 Hz memiliki setengah-siklus sekitar 41,7 ms; jeda tersebut mencakup dua interval frame nominal.
+- Unit test tambahan mencakup estimasi interval 60/90 Hz, jitter kecil, missed-vsync pada 60/90 Hz, dan input refresh rate invalid.
+- Batas ini tetap merupakan guard perangkat lunak. Ia tidak membuktikan waktu presentasi fisik atau frekuensi cahaya yang dipancarkan panel.
 
 
 ## Catatan validasi lanjutan — 22 November 2026
