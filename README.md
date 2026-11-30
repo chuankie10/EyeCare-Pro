@@ -274,3 +274,14 @@ Run [#236](https://github.com/chuankie10/EyeCare-Pro/actions/runs/46234938127), 
 - Artifact debug APK dan test bundle berhasil diunggah.
 
 APK run #236 dibangun dari commit yang memuat repository verifikasi SHA-256. Ini tetap build debug untuk pengujian. Tidak ada pelat Ishihara yang disertakan; komposisi aplikasi tetap memakai repository aman yang mengembalikan `null` sampai materi berlisensi dan bukti validasi tersedia.
+
+## Validasi CI — CFF missed-vsync guard — 30 November 2026
+
+Run [#252](https://github.com/chuankie10/EyeCare-Pro/actions/runs/46365332270), commit `4e0b3df`, selesai **success**:
+- Unit test Kotlin: **lulus**.
+- `assembleDebug` dan `assembleDebugAndroidTest`: **lulus**.
+- Pemeriksaan alignment native 16 KB: **lulus**.
+- Android API 24, API 35, dan API 37: masing-masing **3/3 Compose UI tests lulus** dengan `INSTRUMENTATION_CODE: -1`.
+- Android API 37 / `google_apis_ps16k`: guest page size terverifikasi **16384 byte**.
+- Artifact debug APK berhasil diunggah. APK ini memuat guard cadence baru, tetapi tetap debug build untuk pengujian.
+- Pengujian emulator tidak menggantikan pengujian perangkat fisik atau pengukuran keluaran cahaya layar.
