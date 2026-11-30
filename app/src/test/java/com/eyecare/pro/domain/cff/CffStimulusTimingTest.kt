@@ -26,21 +26,101 @@ class CffStimulusTimingTest {
         assertEquals(60f, CffStimulusTiming.maxAlternatingFrequencyHz(144f), 0.001f)
     }
 
-    @Test fun acceptsFrameIntervalAtRequestedHalfCycle() {
-        assertTrue(CffStimulusTiming.isFrameIntervalWithinTolerance(16_666_667L, 16_666_667L))
+    @Test fun estimatesFrameIntervalFromReportedRefreshRate() {
+        assertEquals(
+            16_666_667L,
+            CffStimulusTiming.expectedDisplayFrameIntervalNanos(60f)
+        )
+        assertEquals(
+            11_111_111L,
+            CffStimulusTiming.expectedDisplayFrameIntervalNanos(90f)
+        )
     }
 
-    @Test fun allowsModestFrameSchedulingJitter() {
-        assertTrue(CffStimulusTiming.isFrameIntervalWithinTolerance(20_000_000L, 16_666_667L))
+    @Test fun acceptsFrameIntervalAtRequestedHalfCycleAndNominalVsync() {
+        assertTrue(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = 16_666_667L,
+                halfCycleNanos = 16_666_667L,
+                expectedDisplayFrameIntervalNanos = 16_666_667L
+            )
+        )
+    }
+
+    @Test fun allowsModestFrameSchedulingJitterWithinRefreshBound() {
+        assertTrue(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = 20_000_000L,
+                halfCycleNanos = 16_666_667L,
+                expectedDisplayFrameIntervalNanos = 16_666_667L
+            )
+        )
     }
 
     @Test fun rejectsFrameGapThatCouldMissARequestedTransition() {
-        assertFalse(CffStimulusTiming.isFrameIntervalWithinTolerance(33_333_334L, 16_666_667L))
+        assertFalse(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = 33_333_334L,
+                halfCycleNanos = 16_666_667L,
+                expectedDisplayFrameIntervalNanos = 16_666_667L
+            )
+        )
     }
 
-    @Test fun rejectsNonPositiveFrameIntervals() {
-        assertFalse(CffStimulusTiming.isFrameIntervalWithinTolerance(0L, 16_000_000L))
-        assertFalse(CffStimulusTiming.isFrameIntervalWithinTolerance(-1L, 16_000_000L))
+    @Test fun rejectsMissedVsyncOnSixtyHertzDisplayEvenAtLowTargetFrequency() {
+        val halfCycleNanos = CffStimulusTiming.halfCycleNanos(12f)
+        val expectedFrameIntervalNanos =
+            CffStimulusTiming.expectedDisplayFrameIntervalNanos(60f)
+
+        // 33.3 ms is below the old 1.25 x 12 Hz half-cycle bound,
+        // but it spans two nominal 60 Hz frame intervals.
+        assertFalse(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = 33_333_334L,
+                halfCycleNanos = halfCycleNanos,
+                expectedDisplayFrameIntervalNanos = expectedFrameIntervalNanos
+            )
+        )
+    }
+
+    @Test fun rejectsMissedVsyncOnNinetyHertzDisplay() {
+        assertFalse(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = 22_222_222L,
+                halfCycleNanos = CffStimulusTiming.halfCycleNanos(12f),
+                expectedDisplayFrameIntervalNanos =
+                    CffStimulusTiming.expectedDisplayFrameIntervalNanos(90f)
+            )
+        )
+    }
+
+    @Test fun rejectsNonPositiveFrameIntervalsOrRefreshEstimates() {
+        assertFalse(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = 0L,
+                halfCycleNanos = 16_000_000L,
+                expectedDisplayFrameIntervalNanos = 16_666_667L
+            )
+        )
+        assertFalse(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = -1L,
+                halfCycleNanos = 16_000_000L,
+                expectedDisplayFrameIntervalNanos = 16_666_667L
+            )
+        )
+        assertFalse(
+            CffStimulusTiming.isFrameIntervalWithinTolerance(
+                frameDeltaNanos = 1L,
+                halfCycleNanos = 16_000_000L,
+                expectedDisplayFrameIntervalNanos = 0L
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvalidReportedRefreshRateForFrameEstimate() {
+        CffStimulusTiming.expectedDisplayFrameIntervalNanos(Float.NaN)
     }
 
     @Test fun carriesFractionalFrameIntervalsForward() {
