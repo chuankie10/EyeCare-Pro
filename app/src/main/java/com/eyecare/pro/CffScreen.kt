@@ -92,6 +92,11 @@ fun CffScreen(
     val halfCycleNanos = remember(stimulusFrequencyHz) {
         CffStimulusTiming.halfCycleNanos(stimulusFrequencyHz)
     }
+    val expectedDisplayFrameIntervalNanos = remember(reportedRefreshRate) {
+        reportedRefreshRate?.let {
+            CffStimulusTiming.expectedDisplayFrameIntervalNanos(it)
+        } ?: 0L
+    }
     LaunchedEffect(state.isRunning, halfCycleNanos, reportedRefreshRate) {
         if (!state.isRunning) {
             flashOn = false
@@ -117,7 +122,8 @@ fun CffScreen(
             lastFrameNanos = frameTimeNanos
             if (!CffStimulusTiming.isFrameIntervalWithinTolerance(
                     frameDeltaNanos = frameDeltaNanos,
-                    halfCycleNanos = halfCycleNanos
+                    halfCycleNanos = halfCycleNanos,
+                    expectedDisplayFrameIntervalNanos = expectedDisplayFrameIntervalNanos
                 )
             ) {
                 flashOn = false
@@ -253,7 +259,8 @@ fun CffScreen(
             "Batas penting: pergantian hanya dijadwalkan pada frame Compose. Pada layar 60 Hz, " +
                 "batas teoritis pola hitam-putih adalah sekitar 30 Hz; layar 90/120 Hz memiliki " +
                 "batas teoritis berbeda. Jika jeda antar-frame melebihi toleransi setengah-siklus " +
-                "target, percobaan dibatalkan dan tidak dicatat. Frame yang terlewat, refresh rate " +
+                "target atau 1,5 kali interval frame yang diperkirakan, percobaan dibatalkan dan " +
+                "tidak dicatat. Frame yang terlewat, refresh rate "
                 "adaptif, PWM, kecerahan, panel, mode hemat daya, dan beban sistem tetap dapat " +
                 "mengubah stimulus sebenarnya. Nilai target bukan frekuensi fisik yang terukur, " +
                 "bukan ambang klinis, dan tidak boleh digunakan sendirian untuk menyimpulkan " +
