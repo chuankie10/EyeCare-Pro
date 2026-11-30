@@ -260,7 +260,7 @@ fun CffScreen(
                 "batas teoritis pola hitam-putih adalah sekitar 30 Hz; layar 90/120 Hz memiliki " +
                 "batas teoritis berbeda. Jika jeda antar-frame melebihi toleransi setengah-siklus " +
                 "target atau 1,5 kali interval frame yang diperkirakan, percobaan dibatalkan dan " +
-                "tidak dicatat. Frame yang terlewat, refresh rate "
+                "tidak dicatat. Frame yang terlewat, refresh rate " +
                 "adaptif, PWM, kecerahan, panel, mode hemat daya, dan beban sistem tetap dapat " +
                 "mengubah stimulus sebenarnya. Nilai target bukan frekuensi fisik yang terukur, " +
                 "bukan ambang klinis, dan tidak boleh digunakan sendirian untuk menyimpulkan " +
