@@ -38,8 +38,10 @@ import com.eyecare.pro.domain.cff.FlickerPerception
 import com.eyecare.pro.presentation.cff.CffViewModel
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.abs
 
 private const val MAX_TRIAL_DURATION_MILLIS = 10_000L
+private const val REFRESH_RATE_CHANGE_TOLERANCE_HZ = 0.05f
 
 @Composable
 fun CffScreen(
@@ -55,12 +57,10 @@ fun CffScreen(
     }
     val canRun = reportedRefreshRate != null && maxFrequencyHz >= 5f
 
-    LaunchedEffect(maxFrequencyHz) {
-        if (maxFrequencyHz > 0f) {
-            viewModel.updateFrequencyLimit(maxFrequencyHz)
-        } else {
-            viewModel.cancelSession()
-        }
+    // Track the raw reported rate, not only the capped theoretical maximum.
+    // For example, 120 -> 144 Hz leaves the app cap at 60 Hz but changes frame cadence.
+    LaunchedEffect(reportedRefreshRate) {
+        viewModel.updateDisplayRefreshRate(reportedRefreshRate)
     }
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -104,7 +104,20 @@ fun CffScreen(
         }
         if (reportedRefreshRate == null) {
             flashOn = false
-            viewModel.cancelSession()
+            viewModel.updateDisplayRefreshRate(null)
+            return@LaunchedEffect
+        }
+
+        // Fail closed on a display-mode change. This guard runs before another
+        // frame is presented, while the ViewModel also discards the active trial.
+        val stimulusRefreshRateHz = state.lastStimulusRefreshRateHz
+        if (
+            stimulusRefreshRateHz == null ||
+            abs(stimulusRefreshRateHz - reportedRefreshRate) >
+                REFRESH_RATE_CHANGE_TOLERANCE_HZ
+        ) {
+            flashOn = false
+            viewModel.updateDisplayRefreshRate(reportedRefreshRate)
             return@LaunchedEffect
         }
 
@@ -175,7 +188,7 @@ fun CffScreen(
             )
             if (maxFrequencyHz > 5f) {
                 Slider(
-                    value = state.targetFrequencyHz,
+                    value = state.targetFrequencyHz.coerceIn(5f, maxFrequencyHz),
                     onValueChange = viewModel::setTargetFrequency,
                     valueRange = 5f..maxFrequencyHz,
                     enabled = !state.isRunning && !state.awaitingObservation
@@ -260,7 +273,8 @@ fun CffScreen(
                 "batas teoritis pola hitam-putih adalah sekitar 30 Hz; layar 90/120 Hz memiliki " +
                 "batas teoritis berbeda. Jika jeda antar-frame melebihi toleransi setengah-siklus " +
                 "target atau 1,5 kali interval frame yang diperkirakan, percobaan dibatalkan dan " +
-                "tidak dicatat. Frame yang terlewat, refresh rate " +
+                "tidak dicatat. Perubahan mode refresh rate selama percobaan juga membatalkan " +
+                "percobaan, bahkan jika batas teoritis aplikasi tetap sama. Frame yang terlewat, refresh rate " +
                 "adaptif, PWM, kecerahan, panel, mode hemat daya, dan beban sistem tetap dapat " +
                 "mengubah stimulus sebenarnya. Nilai target bukan frekuensi fisik yang terukur, " +
                 "bukan ambang klinis, dan tidak boleh digunakan sendirian untuk menyimpulkan " +
