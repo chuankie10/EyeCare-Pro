@@ -7,10 +7,13 @@ import com.eyecare.pro.domain.cff.FlickerPerception
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.abs
 
 data class CffUiState(
     val targetFrequencyHz: Float = 12f,
     val maximumFrequencyHz: Float = 60f,
+    /** Most recent valid refresh rate reported by the active display. */
+    val reportedDisplayRefreshRateHz: Float? = null,
     val warningAcknowledged: Boolean = false,
     val noKnownPhotosensitivityRiskConfirmed: Boolean = false,
     val isRunning: Boolean = false,
@@ -25,6 +28,70 @@ data class CffUiState(
 class CffViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(CffUiState())
     val uiState: StateFlow<CffUiState> = _uiState.asStateFlow()
+
+    /**
+     * Refresh-rate mode changes invalidate an active trial even when the new
+     * theoretical maximum is unchanged (for example, 120 Hz -> 144 Hz while
+     * the app's own frequency cap remains 60 Hz).
+     *
+     * A completed trial awaiting the user's subjective response is retained:
+     * its observation must keep the refresh rate that was used during that trial.
+     */
+    fun updateDisplayRefreshRate(reportedRefreshRateHz: Float?) {
+        val validRate = reportedRefreshRateHz?.takeIf {
+            it.isFinite() && it > 0f
+        }
+        val current = _uiState.value
+
+        if (validRate == null) {
+            val wasRunning = current.isRunning
+            _uiState.value = current.copy(
+                reportedDisplayRefreshRateHz = null,
+                maximumFrequencyHz = 0f,
+                isRunning = false,
+                awaitingObservation = if (wasRunning) false else current.awaitingObservation,
+                lastStimulusFrequencyHz = if (wasRunning) null else current.lastStimulusFrequencyHz,
+                lastStimulusRefreshRateHz = if (wasRunning) null else current.lastStimulusRefreshRateHz,
+                automaticallyStopped = if (wasRunning) false else current.automaticallyStopped,
+                statusMessage = if (wasRunning) {
+                    "Stimulasi dibatalkan karena refresh rate tidak lagi tersedia. Percobaan ini tidak dicatat."
+                } else {
+                    current.statusMessage
+                }
+            )
+            return
+        }
+
+        val previousRate = current.reportedDisplayRefreshRateHz
+            ?: current.lastStimulusRefreshRateHz
+        val changedDuringTrial = current.isRunning && (
+            previousRate == null || abs(previousRate - validRate) > REFRESH_RATE_CHANGE_TOLERANCE_HZ
+        )
+        val newMaximum = CffStimulusTiming.maxAlternatingFrequencyHz(validRate)
+
+        if (changedDuringTrial) {
+            val safeTarget = if (newMaximum >= MIN_FREQUENCY_HZ) {
+                current.targetFrequencyHz.coerceIn(MIN_FREQUENCY_HZ, newMaximum)
+            } else {
+                newMaximum
+            }
+            _uiState.value = current.copy(
+                reportedDisplayRefreshRateHz = validRate,
+                maximumFrequencyHz = newMaximum,
+                targetFrequencyHz = safeTarget,
+                isRunning = false,
+                awaitingObservation = false,
+                lastStimulusFrequencyHz = null,
+                lastStimulusRefreshRateHz = null,
+                automaticallyStopped = false,
+                statusMessage = "Stimulasi dibatalkan karena refresh rate berubah selama percobaan. Percobaan ini tidak dicatat."
+            )
+            return
+        }
+
+        _uiState.value = current.copy(reportedDisplayRefreshRateHz = validRate)
+        updateFrequencyLimit(newMaximum)
+    }
 
     fun updateFrequencyLimit(maximumFrequencyHz: Float) {
         if (!maximumFrequencyHz.isFinite() || maximumFrequencyHz <= 0f) return
@@ -88,6 +155,7 @@ class CffViewModel : ViewModel() {
         val target = current.targetFrequencyHz.coerceIn(MIN_FREQUENCY_HZ, maximum)
         _uiState.value = current.copy(
             targetFrequencyHz = target,
+            reportedDisplayRefreshRateHz = reportedDisplayRefreshRateHz,
             isRunning = true,
             awaitingObservation = false,
             lastStimulusFrequencyHz = target,
@@ -169,5 +237,6 @@ class CffViewModel : ViewModel() {
 
     private companion object {
         const val MIN_FREQUENCY_HZ = 5f
+        const val REFRESH_RATE_CHANGE_TOLERANCE_HZ = 0.05f
     }
 }
