@@ -56,8 +56,13 @@ class IshiharaViewModel(
         showQuestion(dataset, 0)
     }
 
-    fun submitAnswer(answer: String) {
-        val question = _uiState.value as? IshiharaUiState.Question ?: return
+    /**
+     * The expected plate ID binds a tap to the question that rendered its callback.
+     * If a rapid/delayed tap arrives after the UI has advanced, it is ignored instead
+     * of accidentally becoming an answer to the next plate.
+     */
+    fun submitAnswer(expectedPlateId: String, answer: String) {
+        val question = currentQuestionFor(expectedPlateId) ?: return
         val dataset = activeDataset ?: return
         val unsure = answer.equals(IshiharaScoringEngine.UNSURE_ANSWER, ignoreCase = true)
         val listed = question.plate.answerOptions.any {
@@ -69,14 +74,31 @@ class IshiharaViewModel(
         advanceAfterResponse(dataset, question)
     }
 
-    fun skipCurrentQuestion() {
-        val question = _uiState.value as? IshiharaUiState.Question ?: return
+    /**
+     * As with answers, a skip action is accepted only for the plate currently shown.
+     * A stale callback cannot silently skip the following plate.
+     */
+    fun skipCurrentQuestion(expectedPlateId: String) {
+        val question = currentQuestionFor(expectedPlateId) ?: return
         val dataset = activeDataset ?: return
         // Intentionally do not insert a map entry: scoring counts this plate as unanswered.
         advanceAfterResponse(dataset, question)
     }
 
+    fun abortBecauseAssetCannotBeLoaded() {
+        activeDataset = null
+        answersByPlateId.clear()
+        _uiState.value = IshiharaUiState.Unavailable(ASSET_UNAVAILABLE_MESSAGE)
+    }
+
+    private fun currentQuestionFor(expectedPlateId: String): IshiharaUiState.Question? {
+        if (expectedPlateId.isBlank()) return null
+        val question = _uiState.value as? IshiharaUiState.Question ?: return null
+        return question.takeIf { it.plate.id == expectedPlateId }
+    }
+
     private fun advanceAfterResponse(dataset: IshiharaDataset, question: IshiharaUiState.Question) {
+        // currentQuestion is one-based, so it is also the next zero-based list index.
         val nextIndex = question.currentQuestion
         if (nextIndex >= dataset.plates.size) {
             _uiState.value = IshiharaUiState.Completed(
@@ -86,12 +108,6 @@ class IshiharaViewModel(
         } else {
             showQuestion(dataset, nextIndex)
         }
-    }
-
-    fun abortBecauseAssetCannotBeLoaded() {
-        activeDataset = null
-        answersByPlateId.clear()
-        _uiState.value = IshiharaUiState.Unavailable(ASSET_UNAVAILABLE_MESSAGE)
     }
 
     private fun showQuestion(dataset: IshiharaDataset, index: Int) {
