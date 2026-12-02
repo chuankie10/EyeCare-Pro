@@ -96,7 +96,9 @@ fun IshiharaScreen(viewModel: IshiharaViewModel) {
                     Text("Pilih jawaban yang Anda lihat:")
                     current.plate.answerOptions.forEach { option ->
                         OutlinedButton(
-                            onClick = { viewModel.submitAnswer(option) },
+                            onClick = {
+                                viewModel.submitAnswer(current.plate.id, option)
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(option)
@@ -104,14 +106,19 @@ fun IshiharaScreen(viewModel: IshiharaViewModel) {
                     }
                     OutlinedButton(
                         onClick = {
-                            viewModel.submitAnswer(IshiharaScoringEngine.UNSURE_ANSWER)
+                            viewModel.submitAnswer(
+                                current.plate.id,
+                                IshiharaScoringEngine.UNSURE_ANSWER
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Tidak tahu / tidak terlihat")
                     }
                     OutlinedButton(
-                        onClick = viewModel::skipCurrentQuestion,
+                        onClick = {
+                            viewModel.skipCurrentQuestion(current.plate.id)
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Lewati pertanyaan")
