@@ -76,7 +76,7 @@ fun CffScreen(
         }
     }
 
-    LaunchedEffect(state.isRunning) {
+    LaunchedEffect(state.trialId, state.isRunning) {
         if (state.isRunning) {
             delay(MAX_TRIAL_DURATION_MILLIS)
             viewModel.stopAutomatically()
@@ -97,7 +97,7 @@ fun CffScreen(
             CffStimulusTiming.expectedDisplayFrameIntervalNanos(it)
         } ?: 0L
     }
-    LaunchedEffect(state.isRunning, halfCycleNanos, reportedRefreshRate) {
+    LaunchedEffect(state.trialId, state.isRunning, halfCycleNanos, reportedRefreshRate) {
         if (!state.isRunning) {
             flashOn = false
             return@LaunchedEffect
