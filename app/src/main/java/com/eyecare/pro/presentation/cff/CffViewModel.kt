@@ -22,6 +22,8 @@ data class CffUiState(
     val lastStimulusRefreshRateHz: Float? = null,
     val lastObservation: CffObservation? = null,
     val automaticallyStopped: Boolean = false,
+    /** Monotonic identity for each run; prevents stale timers/loops surviving rapid restart. */
+    val trialId: Long = 0L,
     val statusMessage: String? = null
 )
 
@@ -162,6 +164,7 @@ class CffViewModel : ViewModel() {
             lastStimulusRefreshRateHz = reportedDisplayRefreshRateHz,
             lastObservation = null,
             automaticallyStopped = false,
+            trialId = current.trialId + 1L,
             statusMessage = null
         )
     }
