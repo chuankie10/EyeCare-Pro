@@ -211,6 +211,22 @@ class CffViewModelTest {
     }
 
     @Test
+    fun rapidStopAndRestartCreatesNewTrialIdentity() {
+        val viewModel = acknowledgedViewModel()
+        viewModel.start(reportedDisplayRefreshRateHz = 60f)
+        val firstTrialId = viewModel.uiState.value.trialId
+
+        viewModel.stop()
+        viewModel.recordObservation(FlickerPerception.UNCERTAIN)
+        viewModel.start(reportedDisplayRefreshRateHz = 60f)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isRunning)
+        assertTrue(state.trialId > firstTrialId)
+        assertEquals(60f, state.lastStimulusRefreshRateHz!!, 0.001f)
+    }
+
+    @Test
     fun lifecycleCancellationClearsStimulusAndDoesNotResumeIt() {
         val viewModel = acknowledgedViewModel()
         viewModel.start(reportedDisplayRefreshRateHz = 60f)
