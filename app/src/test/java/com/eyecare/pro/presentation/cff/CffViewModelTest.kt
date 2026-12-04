@@ -240,4 +240,34 @@ class CffViewModelTest {
         assertNull(state.lastStimulusRefreshRateHz)
         assertFalse(state.automaticallyStopped)
     }
+    @Test
+    fun staleAutomaticStopFromPreviousTrialCannotStopCurrentTrial() {
+        val viewModel = acknowledgedViewModel()
+        viewModel.start(reportedDisplayRefreshRateHz = 60f)
+        val oldTrialId = viewModel.uiState.value.trialId
+        viewModel.stop()
+        viewModel.recordObservation(FlickerPerception.UNCERTAIN)
+        viewModel.start(reportedDisplayRefreshRateHz = 60f)
+
+        viewModel.stopAutomatically(oldTrialId)
+
+        assertTrue(viewModel.uiState.value.isRunning)
+        assertEquals(oldTrialId + 1L, viewModel.uiState.value.trialId)
+    }
+
+    @Test
+    fun staleFrameFailureFromPreviousTrialCannotCancelCurrentTrial() {
+        val viewModel = acknowledgedViewModel()
+        viewModel.start(reportedDisplayRefreshRateHz = 60f)
+        val oldTrialId = viewModel.uiState.value.trialId
+        viewModel.stop()
+        viewModel.recordObservation(FlickerPerception.UNCERTAIN)
+        viewModel.start(reportedDisplayRefreshRateHz = 60f)
+
+        viewModel.stopForUnreliableFrameTiming(oldTrialId)
+
+        assertTrue(viewModel.uiState.value.isRunning)
+        assertEquals(oldTrialId + 1L, viewModel.uiState.value.trialId)
+    }
+
 }
