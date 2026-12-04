@@ -181,9 +181,9 @@ class CffViewModel : ViewModel() {
     }
 
     /** Called by the UI's bounded trial timer; keeps the observation flow available. */
-    fun stopAutomatically() {
+    fun stopAutomatically(expectedTrialId: Long) {
         val current = _uiState.value
-        if (!current.isRunning) return
+        if (!current.isRunning || current.trialId != expectedTrialId) return
         _uiState.value = current.copy(
             isRunning = false,
             awaitingObservation = true,
@@ -196,9 +196,9 @@ class CffViewModel : ViewModel() {
      * A late frame means the requested software cadence was not reliably presented.
      * Discard the trial so the user cannot save a subjective response to an invalid stimulus.
      */
-    fun stopForUnreliableFrameTiming() {
+    fun stopForUnreliableFrameTiming(expectedTrialId: Long) {
         val current = _uiState.value
-        if (!current.isRunning) return
+        if (!current.isRunning || current.trialId != expectedTrialId) return
         _uiState.value = current.copy(
             isRunning = false,
             awaitingObservation = false,
