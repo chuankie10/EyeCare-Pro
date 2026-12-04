@@ -79,7 +79,7 @@ fun CffScreen(
     LaunchedEffect(state.trialId, state.isRunning) {
         if (state.isRunning) {
             delay(MAX_TRIAL_DURATION_MILLIS)
-            viewModel.stopAutomatically()
+            viewModel.stopAutomatically(state.trialId)
         }
     }
 
@@ -140,7 +140,7 @@ fun CffScreen(
                 )
             ) {
                 flashOn = false
-                viewModel.stopForUnreliableFrameTiming()
+                viewModel.stopForUnreliableFrameTiming(state.trialId)
                 break
             }
 
