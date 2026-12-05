@@ -183,7 +183,7 @@ class CffViewModelTest {
         val viewModel = acknowledgedViewModel()
         viewModel.start(reportedDisplayRefreshRateHz = 60f)
 
-        viewModel.stopAutomatically()
+        viewModel.stopAutomatically(viewModel.uiState.value.trialId)
 
         val state = viewModel.uiState.value
         assertFalse(state.isRunning)
@@ -198,7 +198,7 @@ class CffViewModelTest {
         viewModel.start(reportedDisplayRefreshRateHz = 60f)
         assertTrue(viewModel.uiState.value.isRunning)
 
-        viewModel.stopForUnreliableFrameTiming()
+        viewModel.stopForUnreliableFrameTiming(viewModel.uiState.value.trialId)
 
         val state = viewModel.uiState.value
         assertFalse(state.isRunning)
