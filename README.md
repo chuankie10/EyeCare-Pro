@@ -10,6 +10,10 @@ Aplikasi Android untuk edukasi dan skrining awal penglihatan. **Aplikasi ini buk
 - Pengingat aturan 20-20-20 menggunakan WorkManager dan notifikasi Android.
 - Simulasi persepsi warna dengan lima pelat titik berwarna orisinal, input jawaban, dan ringkasan respons sesi; simulasi ini tidak menilai normal/abnormal dan bukan tes Ishihara resmi.\n- Ringkasan status edukatif untuk modul.
 
+## Batas sampling eksperimen flicker
+
+Domain helper `FlickerSamplingLimits` menghitung batas Nyquist teoritis paling tinggi (setengah refresh rate yang dilaporkan Android), lalu membatasi hasil dengan konfigurasi aplikasi. Helper ini bukan pengukuran emisi optik dan belum menggantikan pemeriksaan frame pacing, PWM, respons panel, atau refresh adaptif. Jangan tampilkan batas tersebut sebagai ambang CFF/FFF klinis.
+
 ## Modul yang menunggu aset resmi
 Tes Ishihara belum diaktifkan karena belum ada pelat asli yang berlisensi dan tervalidasi di repository. Aplikasi sengaja tidak membuat pelat acak atau tiruan.
 
