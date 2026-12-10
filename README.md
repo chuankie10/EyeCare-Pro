@@ -41,4 +41,4 @@ gradle assembleDebug
 APK debug dihasilkan pada `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions menjalankan unit test dan mengunggah APK sebagai artifact `EyeCare-Pro-debug`.
 
 ## Status validasi
-CI sebelumnya berhasil membangun APK dasar dan menjalankan unit test. Revisi 0.2.0 dan simulasi warna menunggu hasil CI terbaru. Fitur kamera, tampilan, notifikasi, sensor, dan animasi tetap memerlukan pengujian pada perangkat Android fisik sebelum dianggap siap rilis.
+CI push untuk perubahan helper sampling dan enam unit test pada commit `ea7e3b4` selesai dengan status sukses (run 48247518324). Hasil CI tersebut membuktikan kompilasi dan pengujian otomatis pada konfigurasi workflow, bukan validasi optik atau pengujian perangkat fisik. Fitur kamera, tampilan, notifikasi, sensor, dan animasi tetap memerlukan pengujian pada perangkat Android fisik sebelum dianggap siap rilis.
