@@ -26,7 +26,7 @@ class FlickerFrameScheduleTest {
         assertEquals(10f, schedule.estimatedFrequencyHz)
     }
 
-    @Test fun invalidRefreshAndFrequencyAreRejected() {
+    @Test fun quantizationNeverExceedsRequestedFrequency() {\n        val schedule = FlickerFrameSchedule.create(60f, 14f)!!\n        assertEquals(3, schedule.framesPerHalfCycle)\n        assertEquals(10f, schedule.estimatedFrequencyHz)\n    }\n\n    @Test fun invalidRefreshAndFrequencyAreRejected() {
         assertNull(FlickerFrameSchedule.create(null, 5f))
         assertNull(FlickerFrameSchedule.create(0f, 5f))
         assertNull(FlickerFrameSchedule.create(Float.NaN, 5f))
