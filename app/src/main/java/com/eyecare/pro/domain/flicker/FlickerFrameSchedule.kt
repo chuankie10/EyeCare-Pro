@@ -1,7 +1,7 @@
 package com.eyecare.pro.domain.flicker
 
+import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /**
  * Frame-quantized schedule for a binary flicker stimulus.
@@ -29,7 +29,7 @@ data class FlickerFrameSchedule(
             if (maximum < 1f) return null
 
             val target = requestedFrequencyHz.coerceAtMost(maximum)
-            val frames = (refreshRateHz / (2f * target)).roundToInt().coerceAtLeast(2)
+            val frames = ceil(refreshRateHz / (2f * target)).toInt().coerceAtLeast(2)
             return FlickerFrameSchedule(
                 framesPerHalfCycle = frames,
                 estimatedFrequencyHz = refreshRateHz / (2f * frames)
