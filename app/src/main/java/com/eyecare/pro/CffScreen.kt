@@ -20,7 +20,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,7 +42,6 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
     var observation by remember { mutableStateOf("BELUM_DIPILIH") }
     var recordedHz by remember { mutableFloatStateOf(0f) }
     var safetyAcknowledged by remember { mutableStateOf(false) }
-    var frameCounter by remember { mutableIntStateOf(0) }
 
     val displayRefreshRateHz = LocalView.current.display?.refreshRate
     val maxSelectableHz = FlickerFrameSchedule.maximumSelectableHz(displayRefreshRateHz, 30f) ?: 0
@@ -55,7 +53,6 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
             if (event == Lifecycle.Event.ON_STOP) {
                 running = false
                 flashOn = false
-                frameCounter = 0
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -72,13 +69,13 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
     // This improves frame alignment but does not measure optical output or guarantee VSYNC.
     LaunchedEffect(running, schedule) {
         flashOn = false
-        frameCounter = 0
         if (running && schedule != null) {
+            var framesElapsed = 0
             while (true) {
                 withFrameNanos { }
-                frameCounter += 1
-                if (frameCounter >= schedule.framesPerHalfCycle) {
-                    frameCounter = 0
+                framesElapsed += 1
+                if (framesElapsed >= schedule.framesPerHalfCycle) {
+                    framesElapsed = 0
                     flashOn = !flashOn
                 }
             }
