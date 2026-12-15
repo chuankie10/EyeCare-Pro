@@ -1,7 +1,7 @@
 package com.eyecare.pro.domain.ishihara
 
 import org.junit.Assert.assertEquals
-import org.junit.AssertTrue
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IshiharaSessionScorerTest {
