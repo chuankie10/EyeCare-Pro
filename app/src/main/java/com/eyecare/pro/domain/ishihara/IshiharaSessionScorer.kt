@@ -23,7 +23,7 @@ sealed interface IshiharaSessionResult {
     data class Unavailable(val reason: String) : IshiharaSessionResult
 
     /**
-     * A descriptive session summary only. It is not a clinical classification,
+     * Descriptive session summary only. It is not a clinical classification,
      * diagnostic score, sensitivity estimate, or validated screening result.
      */
     data class DescriptiveSummary(
@@ -42,20 +42,21 @@ object IshiharaSessionScorer {
         if (plates.isEmpty()) {
             return IshiharaSessionResult.Unavailable("Materi tes belum tersedia.")
         }
-        if (plates.map { it.id }.any { it.isBlank() } ||
+        if (plates.any { it.id.isBlank() } ||
             plates.map { it.id }.distinct().size != plates.size
         ) {
             return IshiharaSessionResult.Unavailable("Identitas pelat tidak valid.")
         }
-        if (plates.any {
-                !it.contentVerified ||
-                    it.sourceEdition.isNullOrBlank() ||
-                    it.licenseReference.isNullOrBlank() ||
-                    it.acceptedAnswers.isEmpty()
+        if (plates.any { plate ->
+                !plate.contentVerified ||
+                    plate.sourceEdition.isNullOrBlank() ||
+                    plate.licenseReference.isNullOrBlank() ||
+                    plate.acceptedAnswers.isEmpty() ||
+                    plate.acceptedAnswers.any { it.isBlank() }
             }
         ) {
             return IshiharaSessionResult.Unavailable(
-                "Materi belum memiliki verifikasi konten, edisi, lisensi, atau kunci jawaban."
+                "Materi belum memiliki verifikasi konten, edisi, lisensi, atau kunci jawaban yang valid."
             )
         }
         if (responses.map { it.plateId }.distinct().size != responses.size ||
