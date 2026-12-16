@@ -9,10 +9,11 @@ class IshiharaSessionScorerTest {
         id: String = "p1",
         verified: Boolean = true,
         edition: String? = "Test edition",
-        license: String? = "license-ref"
+        license: String? = "license-ref",
+        answers: Set<String> = setOf("12")
     ) = IshiharaPlateDefinition(
         id = id,
-        acceptedAnswers = setOf("12"),
+        acceptedAnswers = answers,
         sourceEdition = edition,
         licenseReference = license,
         contentVerified = verified
@@ -45,7 +46,25 @@ class IshiharaSessionScorerTest {
     }
 
     @Test
-    fun matchingAnswerIsCountedDescriptively() {
+    fun blankAcceptedAnswerCannotProduceSummary() {
+        val result = IshiharaSessionScorer.evaluate(
+            listOf(plate(answers = setOf("12", " "))),
+            listOf(IshiharaResponse("p1", "12"))
+        )
+        assertTrue(result is IshiharaSessionResult.Unavailable)
+    }
+
+    @Test
+    fun duplicatePlateIdsCannotProduceSummary() {
+        val result = IshiharaSessionScorer.evaluate(
+            listOf(plate("p1"), plate("p1")),
+            emptyList()
+        )
+        assertTrue(result is IshiharaSessionResult.Unavailable)
+    }
+
+    @Test
+    fun matchingAnswerIsCountedDescriptivelyAndNormalized() {
         val result = IshiharaSessionScorer.evaluate(
             listOf(plate()),
             listOf(IshiharaResponse("p1", " 12 "))
@@ -65,10 +84,23 @@ class IshiharaSessionScorerTest {
         ) as IshiharaSessionResult.DescriptiveSummary
 
         assertEquals(0, result.identified)
+        assertEquals(1, result.answered)
     }
 
     @Test
-    fun unansweredPlateIsReportedWithoutTreatingItAsWrong() {
+    fun blankAnswerIsReportedAsUnanswered() {
+        val result = IshiharaSessionScorer.evaluate(
+            listOf(plate()),
+            listOf(IshiharaResponse("p1", "  "))
+        ) as IshiharaSessionResult.DescriptiveSummary
+
+        assertEquals(0, result.identified)
+        assertEquals(0, result.answered)
+        assertEquals(1, result.unanswered)
+    }
+
+    @Test
+    fun omittedResponseIsReportedAsUnanswered() {
         val result = IshiharaSessionScorer.evaluate(
             listOf(plate("p1"), plate("p2")),
             listOf(IshiharaResponse("p1", "12"))
