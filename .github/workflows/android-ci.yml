@@ -34,8 +34,8 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Build debug and instrumentation APKs
+        run: gradle assembleDebug assembleDebugAndroidTest
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -43,3 +43,35 @@ jobs:
           name: EyeCare-Pro-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  compose-ui-tests:
+    name: Compose UI tests (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [24, 35, 37]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Run Compose UI tests on Android API ${{ matrix.api-level }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle connectedDebugAndroidTest

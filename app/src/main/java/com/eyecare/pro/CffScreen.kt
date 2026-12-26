@@ -32,6 +32,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.withFrameNanos
 import com.eyecare.pro.domain.flicker.FlickerFrameSchedule
+import com.eyecare.pro.domain.flicker.FlickerRunSafety
 import java.util.Locale
 
 @Composable
@@ -42,6 +43,7 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
     var observation by remember { mutableStateOf("BELUM_DIPILIH") }
     var recordedHz by remember { mutableFloatStateOf(0f) }
     var safetyAcknowledged by remember { mutableStateOf(false) }
+    var activeSchedule by remember { mutableStateOf<FlickerFrameSchedule?>(null) }
 
     val displayRefreshRateHz = LocalView.current.display?.refreshRate
     val maxSelectableHz = FlickerFrameSchedule.maximumSelectableHz(displayRefreshRateHz, 30f) ?: 0
@@ -53,6 +55,7 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
             if (event == Lifecycle.Event.ON_STOP) {
                 running = false
                 flashOn = false
+                activeSchedule = null
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -69,10 +72,27 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
     // This improves frame alignment but does not measure optical output or guarantee VSYNC.
     LaunchedEffect(running, schedule) {
         flashOn = false
-        if (running && schedule != null) {
+        if (running) {
+            // A display-mode/refresh-rate change invalidates the active schedule.
+            if (schedule == null || activeSchedule != schedule) {
+                running = false
+                activeSchedule = null
+                return@LaunchedEffect
+            }
+
             var framesElapsed = 0
-            while (true) {
-                withFrameNanos { }
+            var startFrameNanos: Long? = null
+            while (running) {
+                val frameNanos = withFrameNanos { it }
+                val startedAt = startFrameNanos ?: frameNanos.also {
+                    startFrameNanos = it
+                }
+                if (FlickerRunSafety.shouldStop(startedAt, frameNanos)) {
+                    running = false
+                    flashOn = false
+                    activeSchedule = null
+                    break
+                }
                 framesElapsed += 1
                 if (framesElapsed >= schedule.framesPerHalfCycle) {
                     framesElapsed = 0
@@ -114,6 +134,7 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
         if (maxSelectableHz < 5) {
             Text("Perangkat tidak melaporkan refresh rate yang memadai untuk rentang eksperimen ini. Stimulus dinonaktifkan.", color = MaterialTheme.colorScheme.error)
         }
+        Text("Batas stimulus otomatis: maksimal 10 detik per percobaan. Hentikan lebih cepat bila muncul rasa tidak nyaman.", style = MaterialTheme.typography.bodyMedium)
         Text("Panduan mulai dari awal", style = MaterialTheme.typography.titleMedium)
         Text("1. Istirahatkan mata dan duduk nyaman. Jangan lakukan bila sensitif terhadap cahaya atau memiliki riwayat kejang yang dipicu kilatan.\n2. Mulai dari 5 Hz. Amati bidang di bawah.\n3. Naikkan frekuensi perlahan. Jangan mengejar angka tertentu.\n4. Catat saat kedipan terasa menyatu, masih berkedip, atau Anda tidak yakin. Hentikan jika pusing, sakit kepala, mual, atau mata tidak nyaman.")
         Box(
@@ -129,7 +150,19 @@ fun CffScreen(onResult: (Float) -> Unit = {}) {
             enabled = !running && maxSelectableHz >= 5
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { running = !running }, enabled = running || canRun) {
+            Button(
+                onClick = {
+                    if (running) {
+                        running = false
+                        flashOn = false
+                        activeSchedule = null
+                    } else {
+                        activeSchedule = schedule
+                        running = true
+                    }
+                },
+                enabled = running || canRun
+            ) {
                 Text(if (running) "Hentikan" else "Mulai pada frekuensi ini")
             }
             OutlinedButton(
